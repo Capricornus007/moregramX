@@ -69,6 +69,12 @@ recognition trial, so Telegram server retry quotas do not apply. Model download
 network timeouts are separate from transcription time. Native text returned by
 whisper.cpp is validated before crossing JNI so a malformed or truncated UTF-8
 token cannot abort the Android process.
+* git with LFS: `# apt install git git-lfs`
+* Run `$ git lfs install` if you just installed `git-lfs`
+* JDK: `# apt install openjdk-25-jdk`
+* rustup, and gcc to link build scripts of Rust: `# apt install rustup gcc`, then Rust of `version.rust` of `version.properties` with targets of Android: `$ scripts/setup-rust.sh`, which prints `rust.dir` for `local.properties`. Run it again after a change of `version.rust`
+* If multiple JDK versions are installed:<br/>`# update-java-alternatives --list`<br/>`# update-java-alternatives --set java-1.25.0-openjdk-amd64` (or other compatible version)
+
 
 ### moeGramX-derived features
 
@@ -124,6 +130,11 @@ Notable local integration commits:
 - 33d6261e: Telegram X and moeGramX synchronization.
 - 74ac4c50: Telegram X 1805 synchronization while preserving fork changes.
 - 548b94ed merge: Telegram X 1819 synchronization; ABI flavors kept, legacy SDK flavors removed.
+<details>
+<summary>Reference of commands for building and maintenance</summary>
+
+`-Pabi` limits native libraries to given ABIs, separated by commas: `arm64`, `arm32`, `x64` or `x86`. Without it, all ABIs are built. `Latest` in task names can be replaced with another flavor.
+
 
 ## Download
 
@@ -201,6 +212,8 @@ plus `checkMinSdk` / `saveCheckResults` / `describeCheckResults` Gradle tasks. S
 [tests/README.md](tests/README.md) for the reference of commands.
 
 Three upstream-only assumptions do not hold here:
+Builds of tlottie for `arm64-v8a` are optimized by the profile of its drawing, `app/jni/tlottie/arm64-v8a.profdata`, and in flavors with branch protection by `arm64-v8a-protected.profdata`, made for the host that builds releases. After updates of tlottie or Rust, builds warn that it doesn't match, and it's made again from animated stickers and emoji on a device of the ABI.
+
 
 - This fork builds a single `latest` SDK flavor (no `legacy`, `lollipop` or
   `marshmallow` flavors, no `-PuseLegacyNdk`), so those commands must drop the flags.

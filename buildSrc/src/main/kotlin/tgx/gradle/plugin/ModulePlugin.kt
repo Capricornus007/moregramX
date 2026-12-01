@@ -18,7 +18,6 @@ import tgx.gradle.ndkVersionToMinSdk
 import tgx.gradle.requireFile
 import tgx.gradle.source.AppBuildVersionSource
 import tgx.gradle.source.KeystoreSource
-import tgx.test.configureMinSdkCheck
 import java.io.File
 
 // DEPRECATION：AGP 9.4 起把 legacy multidex 的兩個開關（multiDexEnabled、
@@ -76,8 +75,9 @@ open class ModulePlugin : Plugin<Project> {
     }
 
     val androidExt = project.extensions.getByName("android")
-    if (androidExt !is TestExtension && !project.path.startsWith(":tests:")) {
-      project.configureMinSdkCheck()
+    if (androidExt !is TestExtension && !project.path.startsWith(":tests:") &&
+      project.rootDir.resolve("tests/.git").exists()) {
+      project.pluginManager.apply("tgx-tests-module")
     }
     val keystore = config?.keystorePropertiesPath?.let { keystorePropertiesPath ->
       project.providers.of(KeystoreSource::class) {
@@ -141,6 +141,7 @@ open class ModulePlugin : Plugin<Project> {
                   "-DANDROID_PLATFORM=android-${selectedMinSdk}",
                   "-DANDROID_MIN_SDK_VERSION=${selectedMinSdk}",
                   "-DANDROID_STL=c++_shared",
+                  "-DTGX_BRANCH_PROTECTION=${if (variant.usesBranchProtection) "ON" else "OFF"}",
                   "-DTGX_FLAVOR=${variant.flavor}"
                 )
                 sourceSets.getByName(variant.flavor) {

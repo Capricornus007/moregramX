@@ -119,6 +119,7 @@ import org.thunderdog.challegram.ui.PlaybackController;
 import org.thunderdog.challegram.ui.RequestController;
 import org.thunderdog.challegram.ui.SettingHolder;
 import org.thunderdog.challegram.ui.Settings2FAController;
+import org.thunderdog.challegram.ui.SettingsCacheController;
 import org.thunderdog.challegram.ui.SettingsController;
 import org.thunderdog.challegram.ui.SettingsDataController;
 import org.thunderdog.challegram.ui.SettingsFoldersController;
@@ -335,18 +336,30 @@ public class TdlibUi extends Handler {
 
     final String name = tdlib.senderName(senderId, true);
     final CharSequence text = Lang.pluralBold(R.string.QDeleteXMessagesFromY, deletingMessages.length, name);
+    final int banString = senderId.getConstructor() == TdApi.MessageSenderUser.CONSTRUCTOR ?
+      R.string.RestrictUser :
+      tdlib.isChannel(Td.getSenderId(senderId)) ? R.string.BanChannel : R.string.BanChat;
 
     SettingsWrap wrap = context.showSettings(new SettingsWrapBuilder(R.id.btn_deleteSupergroupMessages).setHeaderItem(
       new ListItem(ListItem.TYPE_INFO, R.id.text_title, 0, text, false)).setRawItems(
       new ListItem[] {
-        new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_banMember, 0, senderId.getConstructor() == TdApi.MessageSenderUser.CONSTRUCTOR ? R.string.RestrictUser : tdlib.isChannel(((TdApi.MessageSenderChat) senderId).chatId) ? R.string.BanChannel : R.string.BanChat, false),
+        new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_banMember, 0, banString, false),
         new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_reportSpam, 0, R.string.ReportSpam, false),
         new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_deleteAll, 0, Lang.getStringBold(R.string.DeleteAllFrom, name), false)
+      }).setOnSettingItemClick((view, settingsId, item, doneButton, adapter, window) -> {
+        boolean blockForever = adapter.getCheckIntResults().get(R.id.btn_reportSpam) != 0 &&
+          adapter.getCheckIntResults().get(R.id.btn_deleteAll) != 0;
+        int banIndex = adapter.indexOfViewById(R.id.btn_banMember);
+        int banLabel = blockForever ? R.string.BlockForever : banString;
+        if (banIndex != -1 && adapter.getItem(banIndex).setStringIfChanged(banLabel)) {
+          adapter.updateValuedSettingByPosition(banIndex);
+        }
       }).setIntDelegate((id, result) -> {
         if (id == R.id.btn_deleteSupergroupMessages) {
           boolean banUser = result.get(R.id.btn_banMember) != 0;
           boolean reportSpam = result.get(R.id.btn_reportSpam) != 0;
           boolean deleteAll = result.get(R.id.btn_deleteAll) != 0;
+          boolean blockForever = reportSpam && deleteAll;
 
           final long[] messageIds = TdExt.toMessageIdsMap(deletingMessages).valueAt(0);
 
@@ -354,6 +367,19 @@ public class TdlibUi extends Handler {
             tdlib.send(new TdApi.GetChatMember(chatId, senderId), (member, error) -> {
               if (error != null) {
                 UI.showError(error);
+              } else if (blockForever) {
+                TdApi.ChatMemberStatus bannedForever = new TdApi.ChatMemberStatusBanned();
+                tdlib.setChatMemberStatus(
+                  chatId,
+                  senderId,
+                  bannedForever,
+                  member.status,
+                  (isBanned, banError, failedToAddMember) -> {
+                    if (banError != null) {
+                      UI.showError(banError);
+                    }
+                  }
+                );
               } else {
                 context.runOnUiThreadOptional(() -> {
                   TdApi.ChatMemberStatus myStatus = tdlib.chatStatus(chatId);
@@ -1746,6 +1772,7 @@ public class TdlibUi extends Handler {
   private static final int CHAT_OPTION_SCHEDULED_MESSAGES = 1 << 6;
   private static final int CHAT_OPTION_OPEN_PROFILE_IF_DUPLICATE = 1 << 7;
   private static final int CHAT_OPTION_OPEN_DIRECT_MESSAGES_CHAT = 1 << 8;
+  private static final int CHAT_OPTION_START_CALL = 1 << 9;
 
   public static class ChatOpenParameters {
     public int options;
@@ -1900,6 +1927,11 @@ public class TdlibUi extends Handler {
 
     public ChatOpenParameters openDirectMessagesChat () {
       this.options |= CHAT_OPTION_OPEN_DIRECT_MESSAGES_CHAT;
+      return this;
+    }
+
+    public ChatOpenParameters startCall () {
+      this.options |= CHAT_OPTION_START_CALL;
       return this;
     }
 
@@ -2341,6 +2373,7 @@ public class TdlibUi extends Handler {
       .referrer(referrer)
       .voiceChatInvitation(voiceChatInvitation)
       .fillDraft(forceDraft)
+      .startCall(BitwiseUtils.hasFlag(options, CHAT_OPTION_START_CALL))
     );
 
     View view = controller.getValue();
@@ -4116,7 +4149,14 @@ public class TdlibUi extends Handler {
               break;
             }
             case TdApi.SettingsSectionDataAndStorage.CONSTRUCTOR: {
-              result = new SettingsDataController(context.context(), context.tdlib());
+              // region @MadeByLLM("gpt-6", id = "storage-usage-settings-link")
+              String subsection = ((TdApi.SettingsSectionDataAndStorage) section).subsection;
+              if (subsection != null && (subsection.equals("storage") || subsection.startsWith("storage/"))) {
+                result = new SettingsCacheController(context.context(), context.tdlib());
+              } else {
+                result = new SettingsDataController(context.context(), context.tdlib());
+              }
+              // endregion
               break;
             }
             case TdApi.SettingsSectionQrCode.CONSTRUCTOR:
@@ -4210,6 +4250,7 @@ public class TdlibUi extends Handler {
       case TdApi.InternalLinkTypePremiumFeaturesPage.CONSTRUCTOR:
       case TdApi.InternalLinkTypePremiumGiftPurchase.CONSTRUCTOR:
       case TdApi.InternalLinkTypeRequestManagedBot.CONSTRUCTOR:
+      case TdApi.InternalLinkTypeBotInvite.CONSTRUCTOR:
       case TdApi.InternalLinkTypeSavedMessages.CONSTRUCTOR:
       case TdApi.InternalLinkTypeSearch.CONSTRUCTOR:
       case TdApi.InternalLinkTypeStarPurchase.CONSTRUCTOR:
@@ -4403,7 +4444,7 @@ public class TdlibUi extends Handler {
     StringBuilder desc = new StringBuilder("<b>");
     desc.append(Lang.getString(R.string.UseProxyServer));
     desc.append(":</b> ");
-    desc.append(server);
+    desc.append(TextUtils.htmlEncode(server));
     desc.append("<br/><b>");
     desc.append(Lang.getString(R.string.UseProxyPort));
     desc.append(":</b> ");
@@ -4622,6 +4663,16 @@ public class TdlibUi extends Handler {
     c.setArguments(args);
     context.context().navigation().navigateTo(c);
     return true;
+  }
+
+  // Calls
+
+  public void openCallSettings (ViewController<?> context) {
+    SettingsNotificationController c = new SettingsNotificationController(context.context(), tdlib);
+    c.setArguments(new SettingsNotificationController.Args(
+      SettingsNotificationController.Section.CALLS, 0
+    ));
+    context.navigateTo(c);
   }
 
   // Proxy

@@ -151,7 +151,8 @@ fun LinkPreview?.getRepresentationTitle (): String {
       LinkPreviewTypeExternalAudio.CONSTRUCTOR,
       LinkPreviewTypeExternalVideo.CONSTRUCTOR,
       LinkPreviewTypeTextCompositionStyle.CONSTRUCTOR,
-      LinkPreviewTypeRequestManagedBot.CONSTRUCTOR -> {
+      LinkPreviewTypeRequestManagedBot.CONSTRUCTOR,
+      LinkPreviewTypeBotInvite.CONSTRUCTOR -> {
         null
       }
       else -> {
@@ -293,6 +294,7 @@ fun LinkPreviewType?.getMediaFile (): File? {
     LinkPreviewTypeGiftAuction.CONSTRUCTOR,
     LinkPreviewTypeLiveStory.CONSTRUCTOR,
     LinkPreviewTypeRequestManagedBot.CONSTRUCTOR,
+    LinkPreviewTypeBotInvite.CONSTRUCTOR,
     LinkPreviewTypeTextCompositionStyle.CONSTRUCTOR,
     LinkPreviewTypeUnsupported.CONSTRUCTOR -> null
     else -> {
