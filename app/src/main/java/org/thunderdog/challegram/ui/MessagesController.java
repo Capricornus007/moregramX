@@ -11229,6 +11229,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
         TdApi.InputMessagePhoto photo = tdlib.filegen().createThumbnail(new TdApi.InputMessagePhoto(new TdApi.InputPhoto(inputFile, null, null, null, width, height), null, false, selfDestructType, false), isSecret);
         UI.post(() -> tdlib.sendMessage(chatId, topicId, replyTo, sendOptions, photo));
       });
+      });
     }
   }
 
