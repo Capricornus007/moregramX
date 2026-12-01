@@ -31,10 +31,9 @@ abstract class BuildLibvpxTask : BuildNativeLibraryTask() {
     val sysroot = requireDir(prebuilt.resolve(
       "sysroot"
     ))
-    val sdkVariant = Sdk.VARIANTS.values.firstOrNull() {
+    val androidApiLevel = (Sdk.VARIANTS.values.firstOrNull() {
       it.flavor == flavor
-    } ?: fatal("Unknown flavor: $flavor")
-    val androidApiLevel = sdkVariant.minSdk
+    } ?: fatal("Unknown flavor: $flavor")).minSdk
 
     val extraParams = mutableListOf<String>()
     val cFlags = mutableListOf(
@@ -46,9 +45,7 @@ abstract class BuildLibvpxTask : BuildNativeLibraryTask() {
       "-fvisibility=hidden",
       "-fvisibility-inlines-hidden",
       "-fno-strict-aliasing",
-      "-fomit-frame-pointer",
-      "-fstack-protector-strong",
-      "-D_FORTIFY_SOURCE=2"
+      "-fomit-frame-pointer"
     )
     val ldFlags = mutableListOf(
       "-L${requireDir(
@@ -60,9 +57,6 @@ abstract class BuildLibvpxTask : BuildNativeLibraryTask() {
       "arm64-v8a" -> {
         ndkAbi = "aarch64-linux-android"
         cFlags += "-march=armv8-a"
-        if (sdkVariant.usesBranchProtection) {
-          cFlags += "-mbranch-protection=standard"
-        }
         extraParams += "--enable-neon"
       }
       "armeabi-v7a" -> {
@@ -213,8 +207,7 @@ abstract class BuildLibvpxTask : BuildNativeLibraryTask() {
           "--disable-tools",
           "--disable-debug",
           "--disable-unit-tests",
-          "--disable-libyuv",
-          "--size-limit=8192x8192"
+          "--disable-libyuv"
         )
       )
     )

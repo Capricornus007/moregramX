@@ -41,16 +41,11 @@ include(
   ":extension:bridge",
   ":extension:${extra["extension"]}",
 
-  ":stub:fingerprint",
+  ":app",
 
-  ":app"
+  ":tests:baseline-profile",
+  ":tests:core",
+  ":tests:ui",
+  ":tests:benchmark",
+  ":tests:microbenchmark"
 )
-if (settingsDir.resolve("tests/.git").exists()) {
-  include(
-    ":tests:baseline-profile",
-    ":tests:core",
-    ":tests:ui",
-    ":tests:benchmark",
-    ":tests:microbenchmark"
-  )
-}
