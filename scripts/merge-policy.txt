@@ -175,3 +175,6 @@ prop|version.properties|version.flavors=latest|lollipop,marshmallow|唯一建置
 # 已移除過時政策: branch|app/thirdparty/androidx-media/legacy|release||androidx-media legacy 線（tgx 2026-11 上游新增）
 # 已移除過時政策: branch|app/thirdparty/androidx-media/lollipop|release||androidx-media lollipop 線
 branch|app/jni/third_party/tlottie|production||tlottie（TGX-Android，production 線）
+# 2026-12-01 收編 tgx/main 214 筆時新增（libprisma 語法高亮依賴 boost-regex）
+branch|app/jni/third_party/boost-regex|master|-|boostorg/regex 追蹤分支 master（tgx .gitmodules 值）
+gitlink|app/jni/third_party/boost-regex|7760ef2a61d643c1770026f0392b440bdfb5687d|-|與 tgx 同值；libprisma 語法高亮依賴，勿退回
