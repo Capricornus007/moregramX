@@ -104,8 +104,8 @@ jobs:
           app.id=org.moregramx.mgx
           app.name=moregramX
           app.download_url=https://telegram.org/dlx
-          telegram.api_id=REDACTED_TELEGRAM_API_ID
-          telegram.api_hash=REDACTED_TELEGRAM_API_HASH
+          telegram.api_id=${{ secrets.TELEGRAM_API_ID }}
+          telegram.api_hash=${{ secrets.TELEGRAM_API_HASH }}
           youtube.api_key=
           tgx.extension=none
           app.experimental=false
