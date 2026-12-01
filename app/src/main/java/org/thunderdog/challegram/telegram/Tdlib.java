@@ -6522,6 +6522,10 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     }
   }
 
+  public void disableProxy () {
+    setProxy(Settings.PROXY_ID_NONE, null);
+  }
+
   public void setProxy (int proxyId, @Nullable TdApi.Proxy proxy) {
     setProxy(client(), proxyId, proxy);
   }

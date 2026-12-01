@@ -177,6 +177,18 @@ public class Icons {
     return Screen.dp(18f);
   }
 
+  public static Drawable getSingleTick (@ColorId int colorId) {
+    return getSparseDrawable(R.drawable.deproko_baseline_check_single_24, colorId);
+  }
+
+  public static Drawable getDoubleTick (@ColorId int colorId) {
+    return getSparseDrawable(R.drawable.deproko_baseline_check_double_24, colorId);
+  }
+
+  public static Drawable getClockIcon (@ColorId int colorId) {
+    return getSparseDrawable(R.drawable.deproko_baseline_clock_24, colorId);
+  }
+
   public static int getSingleTickWidth () {
     return Screen.dp(18f);
   }

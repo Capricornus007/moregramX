@@ -746,10 +746,6 @@ public class TGMessageFile extends TGMessage {
             entry.item.textSelectionHelper.drawSelection(c, textObj, startX, captionY, alpha);
             entry.item.textSelectionHelper.drawHandles(c, textObj, startX, captionY);
         }
-        caption.item.setCodeBlockEnd(useBubbles() ?
-          getActualRightContentEdge() - getBubblePaddingRight() :
-          Text.NO_CODE_BLOCK_END);
-        caption.item.draw(c, startX, right, 0, contentStartY + entry.item.component.getHeight() + Screen.dp(TEXT_MARGIN), null, entry.getVisibility() * caption.getVisibility() * alpha, view.getTextMediaReceiver());
 
       }
     }

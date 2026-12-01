@@ -3291,7 +3291,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     if (quoteHighlightStart == -1 || quoteHighlightEnd == -1 || quoteHighlightStart >= quoteHighlightEnd) return;
 
     // Use system text selection highlight color with alpha
-    int baseColor = Theme.getColor(ColorId.textSelectionHighlight);
+    int baseColor = getColorTheme().getColor(ColorId.textSelectionHighlight);
     int color = ColorUtils.alphaColor(alpha, baseColor);
     Paint paint = new Paint();
     paint.setColor(color);

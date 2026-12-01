@@ -757,7 +757,7 @@ public class TdlibManager implements Iterable<TdlibAccount>, UI.StateListener {
   @Override
   public Iterator<TdlibAccount> iterator () {
     List<TdlibAccount> accounts = new ArrayList<>(this.accounts);
-    ArrayUtils.insertionSort(accounts, (a, b) -> {
+    Collections.sort(accounts, (a, b) -> {
       boolean aCurrent = a == currentAccount;
       boolean bCurrent = b == currentAccount;
       if (aCurrent != bCurrent) {
@@ -840,7 +840,7 @@ public class TdlibManager implements Iterable<TdlibAccount>, UI.StateListener {
     if (accountsSorted.size() != activeAccounts.size() || accountsMod != accountsModCount) {
       accountsSorted.clear();
       accountsSorted.addAll(activeAccounts);
-      ArrayUtils.insertionSort(accountsSorted, lastUsageComparator);
+      Collections.sort(accountsSorted, lastUsageComparator);
       accountsMod = accountsModCount;
     }
     TdlibAccount account = account(accountId);
@@ -1751,7 +1751,7 @@ public class TdlibManager implements Iterable<TdlibAccount>, UI.StateListener {
       }
       return;
     }
-    if (!BuildConfig.FIREBASE_MESSAGING_ENABLED) {
+    if (BuildConfig.EXPERIMENTAL) {
       setTokenState(TokenState.ERROR, EXPERIMENTAL_BUILD_ERROR, null);
       if (after != null) {
         after.runWithBool(false);
