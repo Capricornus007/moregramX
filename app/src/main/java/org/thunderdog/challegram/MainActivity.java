@@ -1476,18 +1476,28 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     }
   }
 
+  // 4-param with forum topic id (fork-specific): delegates to the full 5-param form.
   private void openMessagesController (int accountId, long chatId, long specificMessageId, long messageThreadId) {
+    openMessagesController(accountId, chatId, specificMessageId, messageThreadId, false);
+  }
+
+  // Upstream 3-param and 4-param (startCall) overloads.
   private void openMessagesController (int accountId, long chatId, long specificMessageId) {
     openMessagesController(accountId, chatId, specificMessageId, false);
   }
 
+  private void openMessagesController (int accountId, long chatId, long specificMessageId, boolean startCall) {
+    openMessagesController(accountId, chatId, specificMessageId, 0, startCall);
+  }
+
+  // Full form: keeps both the fork's forum-topic support and upstream's startCall.
   private void openMessagesController (
     int accountId,
     long chatId,
     long specificMessageId,
+    long messageThreadId,
     boolean startCall
   ) {
-
     final Tdlib tdlib = TdlibManager.instanceForAccountId(accountId).account(accountId).tdlib();
     tdlib.awaitInitialization(() -> {
       tdlib.incrementUiReferenceCount();
@@ -1496,12 +1506,11 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
         final TdlibUi.ChatOpenParameters params = new TdlibUi.ChatOpenParameters().onDone(tdlib::decrementUiReferenceCount);
         if (specificMessageId != 0)
           params.highlightMessage(new MessageId(chatId, specificMessageId));
-        // Handle forum topic opening
         if (messageThreadId != 0) {
           params.messageTopic(new TdApi.MessageTopicForum((int) messageThreadId));
+        }
         if (startCall) {
           params.startCall();
-
         }
         tdlib.ui().openChat(context, chatId, params);
       });
