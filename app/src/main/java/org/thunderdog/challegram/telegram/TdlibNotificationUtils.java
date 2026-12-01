@@ -337,6 +337,7 @@ public class TdlibNotificationUtils {
 
   static PendingIntent newIntent (int accountId, long forLocalChatId, long specificMessageId, long messageThreadId) {
     return PendingIntent.getActivity(UI.getContext(), 0, forLocalChatId != 0 ? Intents.valueOfLocalChatId(accountId, forLocalChatId, specificMessageId, messageThreadId) : Intents.valueOfMain(accountId), PendingIntent.FLAG_ONE_SHOT | Intents.mutabilityFlags(true));
+  }
   @Nullable
   static PendingIntent newActivityIntent (int requestCode, Intent intent, int flags) {
     // MIUI and HyperOS throw when the app has too many of them
