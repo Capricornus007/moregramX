@@ -1,6 +1,7 @@
 @file:Suppress("UnstableApiUsage", "AvoidApplyPluginMethod")
 
 import androidx.baselineprofile.gradle.consumer.BaselineProfileConsumerExtension
+import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuildConfigField
 import com.android.build.api.variant.impl.VariantOutputImpl
 import com.android.build.gradle.tasks.ExternalNativeBuildTask
@@ -8,6 +9,7 @@ import org.gradle.kotlin.dsl.support.uppercaseFirstChar
 import tgx.gradle.*
 import tgx.gradle.source.GitInformationSource
 import tgx.gradle.task.*
+import tgx.test.configureTests
 import java.util.*
 
 plugins {
@@ -21,29 +23,6 @@ plugins {
 val config = tgxConfig.config.get()
 val generateBaselineProfile = tgxConfig.generateBaselineProfile.get()
 val appliedNdkVersion = config.build.primaryNdkVersion
-val customGoogleServices = config.googleServicesFile?.let { rootDir.resolve(it) }
-val usedGoogleServices = customGoogleServices ?: file("google-services.json")
-if (customGoogleServices != null && !customGoogleServices.exists()) {
-  fatal("google_services.file: ${customGoogleServices.path} doesn't exist")
-}
-val hasFirebaseMessaging = (customGoogleServices != null || !config.isExperimentalBuild) &&
-  hasGoogleServicesClient(usedGoogleServices, config.applicationId)
-if (!hasFirebaseMessaging && customGoogleServices != null) {
-  val problem = "${customGoogleServices.path} has no client of ${config.applicationId}"
-  if (config.applicationId == "org.thunderdog.challegram") {
-    fatal("$problem: notifications in the app won't work")
-  }
-  logger.warn("$problem: pushes of Firebase are off")
-}
-val useLegacyPackaging = tgxConfig.useLegacyPackaging.get()
-val useLegacyNdk = tgxConfig.useLegacyNdk.get()
-val globalAbiFilters = tgxConfig.abiFilters.get()
-val appliedNdkVersion = if (useLegacyNdk) {
-  config.build.legacyNdkVersion
-} else {
-  config.build.primaryNdkVersion
-}
-
 val ndkMinSdkVersion = appliedNdkVersion.ndkVersionToMinSdk()
 
 val validateGitSetupTask = tasks.register<ValidateGitSetupTask>("validateGitSetup") {
@@ -155,7 +134,9 @@ val validateApiTokens = tasks.register<ValidateApiTokensTask>("validateApiTokens
   applicationId.set(
     config.applicationId
   )
-  googleServicesJson.fileValue(usedGoogleServices)
+  googleServicesJson.set(layout.projectDirectory.file(
+    "google-services.json"
+  ))
 }
 val fetchLocalizedStrings = tasks.register<FetchLocalizedStringsTask>("fetchLocalizedStrings") {
   group = "Setup"
@@ -230,38 +211,6 @@ val buildLibvpxTasks = Sdk.VARIANTS.values.flatMap { sdkVariant ->
   abiVariants.map { abiVariant ->
     Pair(Pair(sdkVariant.flavor, abiVariant), tasks.register<BuildLibvpxTask>(
       "buildLibvpx${sdkVariant.flavor.uppercaseFirstChar()}${abiVariant.uppercaseFirstChar()}"
-val patchFfmpegTask = tasks.register<PatchFfmpegTask>(
-  "patchFfmpeg"
-) {
-  group = "Setup"
-  description = "Creates a patched copy of FFmpeg"
-  inputDir.set(layout.projectDirectory.dir(
-    "jni/third_party/ffmpeg"
-  ))
-  inputSources.from(inputDir.asFileTree.matching {
-    exclude(".git")
-  })
-  patches.from(layout.projectDirectory.dir("jni/patches/ffmpeg").asFileTree.matching {
-    include("*.patch")
-  })
-  revision.set(providers.of(GitInformationSource::class) {
-    parameters.module = layout.projectDirectory.dir("jni/third_party/ffmpeg")
-  }.map {
-    it.commitHashLong
-  })
-  outputDir.set(layout.buildDirectory.dir(
-    "generated/tgx/ffmpeg-source"
-  ))
-  dependsOn(validateGitSetupTask)
-}
-
-val buildLibvpxTasks = Sdk.VARIANTS.values.filter {
-  (it.usesLegacyNdk == useLegacyNdk || config.build.primaryNdkVersion == config.build.legacyNdkVersion)
-}.flatMap { sdkVariant ->
-  globalAbiFilters.map { abiFilter ->
-    Pair(Pair(sdkVariant.flavor, abiFilter), tasks.register<BuildLibvpxTask>(
-      "buildLibvpx[${sdkVariant.flavor},${abiFilter}]"
-
     ) {
       group = "Setup"
       description = "Builds libvpx for ${sdkVariant.flavor}, $abiVariant flavor"
@@ -342,25 +291,13 @@ val buildTlottieTasks = Sdk.VARIANTS.values.flatMap { sdkVariant ->
       // Optimizations guided by the profile of drawing on a device of the ABI, see
       // generateTlottieProfile
       val profileFile = layout.projectDirectory.file("jni/tlottie/${abiVariant.toAbiFilter()}.profdata")
-      abi.set(abiFilter)
-      // Branch protection builds core and alloc, and a build script of their dependencies is a
-      // program of the host, which Rust for Windows links only with Visual Studio
-      val isProtected = sdkVariant.usesBranchProtection && abiFilter == "arm64-v8a" &&
-        !hostTag.get().startsWith("windows")
-      branchProtection.set(isProtected)
-      val profileName = if (isProtected) "$abiFilter-protected" else abiFilter
-      val profileFile = layout.projectDirectory.file("jni/tlottie/${profileName}.profdata")
-
       if (profileFile.asFile.exists()) {
         profile.set(profileFile)
         profiles.set(layout.projectDirectory.file("jni/tlottie/profiles.properties"))
       }
-      // Output, shared by flavors with the same options
-      val buildFolder = if (isProtected) "protected" else "plain"
+      // Output
       buildDir.set(layout.buildDirectory.dir(
         "generated/tgx/tlottie-build/${sdkVariant.flavor}/${abiVariant.toAbiFilter()}"
-        "generated/tgx/tlottie-build/${buildFolder}/${abiFilter}"
-
       ))
       outputDir.set(layout.buildDirectory.dir(
         "generated/tgx/tlottie/${sdkVariant.flavor}/${abiVariant.toAbiFilter()}"
@@ -408,12 +345,6 @@ val buildFfmpegTasks = Sdk.VARIANTS.values.flatMap { sdkVariant ->
   }
   abiVariants.map { abiVariant ->
     val key = Pair(sdkVariant.flavor, abiVariant)
-val buildFfmpegTasks = Sdk.VARIANTS.values.filter {
-  (it.usesLegacyNdk == useLegacyNdk || config.build.primaryNdkVersion == config.build.legacyNdkVersion)
-}.flatMap { sdkVariant ->
-  globalAbiFilters.map { abiFilter ->
-    val key = Pair(sdkVariant.flavor, abiFilter)
-
     val task = tasks.register<BuildFfmpegTask>(
       "buildFfmpeg${sdkVariant.flavor.uppercaseFirstChar()}${abiVariant.uppercaseFirstChar()}"
     ) {
@@ -425,11 +356,12 @@ val buildFfmpegTasks = Sdk.VARIANTS.values.filter {
       ndkVersion.set(config.build.primaryNdkVersion)
       hostTag.set(findHostTag())
       // Input
-      inputDir.set(patchFfmpegTask.flatMap {
-        it.outputDir
-      })
+      inputDir.set(layout.projectDirectory.dir(
+        "jni/third_party/ffmpeg"
+      ))
       inputSources.from(inputDir.asFileTree.matching {
         exclude(
+          ".git",
           "doc",
           "tests",
           "*.md"
@@ -507,13 +439,6 @@ android {
     resValue("string", "AppName", config.applicationName)
     resValue("string", "account_type", "${config.applicationId}.sync.account")
     resValue("string", "content_authority", "${config.applicationId}.sync.provider")
-
-    if (hasFirebaseMessaging && customGoogleServices != null) {
-      googleServicesValues(customGoogleServices, config.applicationId).forEach { (name, value) ->
-        resValue("string", name, value)
-      }
-    }
-    buildConfigBool("FIREBASE_MESSAGING_ENABLED", hasFirebaseMessaging)
 
     buildConfigString("PROJECT_NAME", config.applicationName)
     buildConfigString("SAFETYNET_API_KEY", config.safetyNetToken)
@@ -757,7 +682,6 @@ android {
             "-DCMAKE_C_FLAGS=-D_LARGEFILE_SOURCE=1 ${flags.joinToString(" ")}",
             "-DCMAKE_CXX_FLAGS=-std=c++17 ${flags.joinToString(" ")}",
             "-DTGX_FLAVOR=${variant.flavor}",
-            "-DTGX_BRANCH_PROTECTION=${if (variant.usesBranchProtection) "ON" else "OFF"}",
             "-DTGX_ROOT_DIR=${project.isolated.rootProject.projectDirectory.asFile.absoluteFile.invariantSeparatorsPath}",
             "-DFFMPEG_LIBS=${Config.FFMPEG_LIBS.joinToString(";")}"
           )
@@ -1150,15 +1074,11 @@ android {
           project.tasks.findByName("assemble$variantName")?.finalizedBy(copyTask)
         }
       }
-
     }
   }
 }
 
-val hasTests = rootDir.resolve("tests/.git").exists()
-if (hasTests) {
-  apply(plugin = "tgx-tests-app")
-}
+configureTests()
 
 // 上游（aa687c67c）把 consumer 設定改成一律套用，變體名叫 `<sdk>Release`；
 // 本 fork 的 release 變體名是 `<sdk><abi>Release`（SDK＋ABI 兩個 flavor dimension），
@@ -1174,19 +1094,6 @@ if (generateBaselineProfile) {
     warnings.disabledVariants = false
     warnings.variantHasNoBaselineProfileDependency = false
     variants.create("latestLabRelease").from(project(":tests:baseline-profile"))
-extensions.configure<BaselineProfileConsumerExtension> {
-  mergeIntoMain = false
-  automaticGenerationDuringBuild = false
-  saveInSrc = true
-  warnings.disabledVariants = false
-  warnings.variantHasNoBaselineProfileDependency = false
-  if (hasTests) {
-    Sdk.VARIANTS.values.filter {
-      it.usesBaselineProfile
-    }.forEach { variant ->
-      variants.create("${variant.flavor}Release").from(project(":tests:baseline-profile"))
-    }
-
   }
 }
 
@@ -1252,13 +1159,6 @@ dependencies {
     libs.androidx.exifinterface.latest
   )
   implementation(libs.androidx.biometric)
-  Sdk.VARIANTS.values
-    .filter {
-      "sinceMarshmallowPreQ" in findExtraFolders(it)
-    }
-    .forEach {
-      "${it.flavor}CompileOnly"(project(":stub:fingerprint"))
-    }
   flavorImplementation(
     libs.androidx.palette.legacy,
     libs.androidx.palette.legacy,
@@ -1270,30 +1170,18 @@ dependencies {
   // CameraX: https://developer.android.com/jetpack/androidx/releases/camera
   flavorImplementation(
     libs.androidx.camera.camera2.legacy,
-    libs.androidx.camera.camera2.legacy,
-    libs.androidx.camera.camera2.marshmallow,
-
     libs.androidx.camera.camera2.latest
   )
   flavorImplementation(
     libs.androidx.camera.video.legacy,
-    libs.androidx.camera.video.legacy,
-    libs.androidx.camera.video.marshmallow,
-
     libs.androidx.camera.video.latest
   )
   flavorImplementation(
     libs.androidx.camera.lifecycle.legacy,
-    libs.androidx.camera.lifecycle.legacy,
-    libs.androidx.camera.lifecycle.marshmallow,
-
     libs.androidx.camera.lifecycle.latest
   )
   flavorImplementation(
     libs.androidx.camera.view.legacy,
-    libs.androidx.camera.view.legacy,
-    libs.androidx.camera.view.marshmallow,
-
     libs.androidx.camera.view.latest
   )
   // Google Play Services: https://developers.google.com/android/guides/releases
@@ -1408,16 +1296,13 @@ dependencies {
   compileOnly(libs.annotations.jsr305)
   compileOnly(libs.annotations.kotlin)
 
-  if (hasTests) {
-    testImplementation(libs.bundles.unit.test)
-    androidTestImplementation(project(":tests:core"))
-  }
+  // Tests: tests/README.md
+  testImplementation(libs.bundles.unit.test)
+  androidTestImplementation(project(":tests:core"))
 }
 
 if (!config.isExperimentalBuild) {
-  if (customGoogleServices == null) {
-    apply(plugin = libs.plugins.google.services.get().pluginId)
-  }
+  apply(plugin = libs.plugins.google.services.get().pluginId)
   if (config.isHuaweiBuild) {
     apply(plugin = libs.huawei.agconnect.get().group)
   }
