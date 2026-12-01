@@ -148,7 +148,7 @@ nobranch|app/jni/third_party/opusfile|-|-|
 nobranch|app/jni/third_party/ogg|-|-|
 nobranch|app/jni/third_party/libvpx|-|-|
 # 已移除過時政策: nobranch|app/jni/third_party/pixman|-|-|
-gitlink|app/jni/third_party/libprisma|94640c63c20e|d74f0390569161ea979b5fb73312638ac5b8157a|= 與 tgx/main 尖端同值；94640c6 把 tokenize 改為 const 方法，修本機 syntax.cpp getHighlighter() 回 const& 時「no matching member function for call to tokenize」。舊值 d74f039 列為 bad 防退回
+gitlink|app/jni/third_party/libprisma|94640c63c20eacdf70e37e23198d9ab53c802ebd|d74f0390569161ea979b5fb73312638ac5b8157a|= 與 tgx/main 尖端同值；94640c6 把 tokenize 改為 const 方法，修本機 syntax.cpp getHighlighter() 回 const& 時「no matching member function for call to tokenize」。舊值 d74f039 列為 bad 防退回
 branch|app/jni/third_party/libprisma|master|-|該倉預設分支是 master 不是 main（gh api 實測）
 nobranch|app/thirdparty/androidx-media/latest|-|-|
 nobranch|thirdparty/whispercpp|-|-|
